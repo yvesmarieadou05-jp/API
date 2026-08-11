@@ -1,0 +1,16 @@
+db.sqlite3
+venv/
+env/
+__pycache__/
+*.pyc
+.env
+*.log
+.vscode/
+*.sqlite3
+*.egg-info/
+dist/
+build/db.sqlite3
+venv/
+__pycache__/
+.env
+*.pyc
