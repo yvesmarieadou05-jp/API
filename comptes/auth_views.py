@@ -1,16 +1,50 @@
+import logging
+
+from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+
+from core.audit import journaliser
+from core.throttles import ThrottleConnexion, ThrottleTelephone
+from core.validators import normaliser_telephone
+
+logger = logging.getLogger('folopay.securite')
 
 
 class ConnexionSerializer(TokenObtainPairSerializer):
-    """
-    Connexion par téléphone + mot de passe (au lieu de username + mot de passe).
-    USERNAME_FIELD = 'telephone' est déjà défini dans le modèle Utilisateur,
-    donc simplejwt l'utilise automatiquement.
+    """Connexion par téléphone + mot de passe.
+
+    `USERNAME_FIELD = 'telephone'` est déjà défini sur le modèle Utilisateur,
+    simplejwt l'utilise donc automatiquement.
     """
 
     def validate(self, attrs):
+        # Le numéro est normalisé pour que « 07 00 00 00 01 » et « 0700000001 »
+        # résolvent vers le même compte, comme à l'inscription.
+        champ = self.username_field
+        if attrs.get(champ):
+            try:
+                attrs[champ] = normaliser_telephone(attrs[champ])
+            except Exception:
+                pass
+
         data = super().validate(attrs)
+
+        # `is_active` seul ne suffisait pas : un compte marqué « suspendu » ou
+        # « inactif » au sens métier obtenait tout de même un JWT valide.
+        if self.user.statut_compte != 'actif':
+            journaliser(
+                action='connexion_refusee_statut',
+                table_concernee='utilisateurs',
+                utilisateur=self.user,
+                request=self.context.get('request'),
+                nouvelle_valeur=self.user.statut_compte,
+            )
+            raise serializers.ValidationError(
+                {"detail": "Ce compte n'est pas actif. Contactez le support."},
+                code='compte_inactif',
+            )
+
         data['utilisateur'] = {
             'id': self.user.id,
             'nom': self.user.nom,
@@ -22,5 +56,36 @@ class ConnexionSerializer(TokenObtainPairSerializer):
 
 
 class ConnexionView(TokenObtainPairView):
-    """POST /api/comptes/connexion/  -> {telephone, password} -> {access, refresh, utilisateur}"""
+    """POST /api/comptes/connexion/ -> {telephone, password} -> {access, refresh, utilisateur}"""
+
     serializer_class = ConnexionSerializer
+    # Deux limites complémentaires : par IP (ThrottleConnexion) et par numéro visé
+    # (ThrottleTelephone), pour couper aussi bien le bourrinage depuis une IP
+    # unique que le credential stuffing distribué sur un compte précis.
+    throttle_classes = [ThrottleConnexion, ThrottleTelephone]
+
+    def post(self, request, *args, **kwargs):
+        reponse = super().post(request, *args, **kwargs)
+        reussite = reponse.status_code == 200
+        identifiant = (reponse.data.get('utilisateur') or {}).get('id') if reussite else None
+        journaliser(
+            action='connexion_reussie' if reussite else 'connexion_echouee',
+            table_concernee='utilisateurs',
+            request=request,
+            nouvelle_valeur=f"utilisateur_id={identifiant}" if reussite else None,
+        )
+        if not reussite:
+            # Le numéro n'est pas journalisé en clair sur un échec : cela
+            # transformerait la piste d'audit en liste d'identifiants valides.
+            logger.warning("Échec d'authentification depuis %s", request.META.get('REMOTE_ADDR'))
+        return reponse
+
+
+class RafraichissementView(TokenRefreshView):
+    """POST /api/comptes/connexion/rafraichir/
+
+    Le throttling évite qu'un refresh token volé serve à générer un flux continu
+    de jetons d'accès.
+    """
+
+    throttle_classes = [ThrottleConnexion]

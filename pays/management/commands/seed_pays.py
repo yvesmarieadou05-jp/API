@@ -1,9 +1,17 @@
-# ============================================
-# Script de remplissage initial (à lancer une fois)
-# Usage : python manage.py shell < seed_pays.py
-# ou via une migration de données Django
-# ============================================
-from .models import Pays
+"""Remplissage du référentiel pays.
+
+Usage : python manage.py seed_pays
+
+L'ancien `pays/seed_pays.py` utilisait un import relatif (`from .models import
+Pays`) tout en documentant une exécution via `manage.py shell < seed_pays.py` :
+ce mode d'exécution n'a pas de contexte de paquet, l'import échouait donc
+systématiquement. Une commande de gestion résout le problème et rend
+l'opération idempotente et rejouable en production.
+"""
+from django.core.management.base import BaseCommand
+from django.db import transaction
+
+from pays.models import Pays
 
 PAYS_DATA = [
     # --- Zone mobile money active (priorité actuelle) ---
@@ -19,14 +27,27 @@ PAYS_DATA = [
     {"nom": "Nigeria",       "code_iso": "NG", "indicatif_telephone": "+234", "langue_principale": "en", "devise": "NGN", "zone_mobile_money": True},
     {"nom": "Cameroun",      "code_iso": "CM", "indicatif_telephone": "+237", "langue_principale": "fr", "devise": "XAF", "zone_mobile_money": True},
 
-    # --- Hors zone mobile money (prêts pour plus tard, paiement classique uniquement) ---
+    # --- Hors zone mobile money (paiement classique uniquement) ---
     {"nom": "France",        "code_iso": "FR", "indicatif_telephone": "+33",  "langue_principale": "fr", "devise": "EUR", "zone_mobile_money": False},
     {"nom": "États-Unis",    "code_iso": "US", "indicatif_telephone": "+1",   "langue_principale": "en", "devise": "USD", "zone_mobile_money": False},
     {"nom": "Canada",        "code_iso": "CA", "indicatif_telephone": "+1",   "langue_principale": "en", "devise": "CAD", "zone_mobile_money": False},
     {"nom": "Belgique",      "code_iso": "BE", "indicatif_telephone": "+32",  "langue_principale": "fr", "devise": "EUR", "zone_mobile_money": False},
 ]
 
-for data in PAYS_DATA:
-    Pays.objects.get_or_create(code_iso=data["code_iso"], defaults=data)
 
-print(f"{len(PAYS_DATA)} pays insérés/vérifiés.")
+class Command(BaseCommand):
+    help = "Insère ou met à jour le référentiel des pays (idempotent)."
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        crees = mis_a_jour = 0
+        for donnees in PAYS_DATA:
+            _, cree = Pays.objects.update_or_create(
+                code_iso=donnees['code_iso'], defaults=donnees
+            )
+            crees += int(cree)
+            mis_a_jour += int(not cree)
+
+        self.stdout.write(self.style.SUCCESS(
+            f"Référentiel pays synchronisé : {crees} créé(s), {mis_a_jour} mis à jour."
+        ))

@@ -1,16 +1,32 @@
+# Base de données locale
 db.sqlite3
+*.sqlite3
+
+# Environnements virtuels
 venv/
 env/
+.venv/
+
+# Secrets — ne jamais committer
+.env
+.env.*
+!.env.example
+
+# Python
 __pycache__/
 *.pyc
-.env
-*.log
-.vscode/
-*.sqlite3
+*.pyo
 *.egg-info/
 dist/
-build/db.sqlite3
-venv/
-__pycache__/
-.env
-*.pyc
+build/
+
+# Logs et fichiers statiques collectés
+*.log
+staticfiles/
+
+# Outils
+.vscode/
+.idea/
+.pytest_cache/
+htmlcov/
+.coverage
