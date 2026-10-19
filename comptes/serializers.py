@@ -1,7 +1,8 @@
+from drf_spectacular.utils import extend_schema_field
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework import serializers
-
+from drf_spectacular.utils import extend_schema_field
 from core.serializers import MotDePasseField, TelephoneField
 
 from .models import Role
@@ -28,11 +29,16 @@ class UtilisateurSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    def get_roles(self, obj):
-        # `utilisateur_roles` est préchargé par la vue (prefetch_related) : aucune
-        # requête supplémentaire par utilisateur, contrairement à la version
-        # d'origine qui générait un N+1.
-        return [liaison.role.nom_role for liaison in obj.utilisateur_roles.all()]
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_roles(self, obj) -> list[str]:
+    # Les rôles sont préchargés par la vue grâce à prefetch_related.
+      return [
+            liaison.role.nom_role
+            for liaison in obj.utilisateur_roles.all()
+        ]
+
+
+
 
 
 class ProfilSerializer(UtilisateurSerializer):

@@ -14,7 +14,7 @@ class NotificationViewSet(viewsets.ModelViewSet):
     /api/notifications/{id}/marquer-lu/ -> [POST] marquer une notification comme lue
     /api/notifications/tout-marquer-lu/ -> [POST] tout marquer comme lu
     """
-
+    queryset = Notification.objects.all()
     serializer_class = NotificationSerializer
     permission_classes = [permissions.IsAuthenticated, EstCompteActif, EstProprietaire]
 

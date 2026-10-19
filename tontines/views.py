@@ -38,7 +38,7 @@ class TontineViewSet(viewsets.ModelViewSet):
     /api/tontines/{id}/tour-actuel/  -> [GET] bénéficiaire du versement en cours
     /api/tontines/{id}/tour-suivant/ -> [POST] clôture le tour courant (créateur)
     """
-
+    queryset = Tontine.objects.all()
     permission_classes = [
         permissions.IsAuthenticated, EstCompteActif, LectureMembreEcritureCreateur
     ]
@@ -170,7 +170,7 @@ class TontineViewSet(viewsets.ModelViewSet):
 
 class MembreTontineViewSet(viewsets.ModelViewSet):
     """/api/membres-tontines/ -> adhésions des tontines auxquelles j'ai accès."""
-
+    queryset = MembreTontine.objects.all()
     serializer_class = MembreTontineSerializer
     permission_classes = [
         permissions.IsAuthenticated, EstCompteActif, LectureMembreEcritureCreateur
@@ -217,7 +217,7 @@ class MembreTontineViewSet(viewsets.ModelViewSet):
 
 class TourBeneficiaireViewSet(viewsets.ModelViewSet):
     """/api/tours/ -> tours des tontines auxquelles j'ai accès (filtre ?tontine=ID)."""
-
+    queryset = TourBeneficiaire.objects.all()
     serializer_class = TourBeneficiaireSerializer
     permission_classes = [
         permissions.IsAuthenticated, EstCompteActif, LectureMembreEcritureCreateur

@@ -1,32 +1,91 @@
-# Base de données locale
+# ==========================================
+
+# BASES DE DONNEES LOCALES
+
+# ==========================================
+
 db.sqlite3
+db.sqlite3-journal
 *.sqlite3
 
-# Environnements virtuels
+# ==========================================
+
+# ENVIRONNEMENTS VIRTUELS
+
+# ==========================================
+
 venv/
 env/
 .venv/
 
-# Secrets — ne jamais committer
+# ==========================================
+
+# SECRETS ET VARIABLES D'ENVIRONNEMENT
+
+# ==========================================
+
 .env
 .env.*
 !.env.example
 
-# Python
-__pycache__/
-*.pyc
-*.pyo
+# ==========================================
+
+# PYTHON
+
+# ==========================================
+
+**pycache**/
+*.py[cod]
 *.egg-info/
 dist/
 build/
+.eggs/
 
-# Logs et fichiers statiques collectés
-*.log
+# ==========================================
+
+# DJANGO
+
+# ==========================================
+
+media/
 staticfiles/
 
-# Outils
+# ==========================================
+
+# LOGS
+
+# ==========================================
+
+*.log
+
+# ==========================================
+
+# TESTS ET COUVERTURE
+
+# ==========================================
+
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# ==========================================
+
+# OUTILS DE DEVELOPPEMENT
+
+# ==========================================
+
 .vscode/
 .idea/
-.pytest_cache/
-htmlcov/
-.coverage
+
+# ==========================================
+
+# SYSTEME
+
+# ==========================================
+
+.DS_Store
+Thumbs.db
+Desktop.ini

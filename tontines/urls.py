@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework.routers import DefaultRouter
 from .views import TontineViewSet, MembreTontineViewSet, TourBeneficiaireViewSet
 

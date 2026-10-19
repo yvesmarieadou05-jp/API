@@ -48,7 +48,7 @@ class CotisationViewSet(BaseFinanceViewSet):
     /api/cotisations/                            -> liste (filtres ?membre= ?statut=)
     /api/cotisations/{id}/enregistrer-paiement/  -> [POST] encaisser un paiement
     """
-
+    queryset = Cotisation.objects.all()
     serializer_class = CotisationSerializer
 
     def get_queryset(self):
@@ -152,7 +152,7 @@ class CotisationViewSet(BaseFinanceViewSet):
 
 class PaiementViewSet(viewsets.ReadOnlyModelViewSet):
     """/api/paiements/ -> historique restreint aux tontines de l'utilisateur."""
-
+    queryset = Paiement.objects.all()
     serializer_class = PaiementSerializer
     permission_classes = [
         permissions.IsAuthenticated, EstCompteActif, LectureMembreEcritureCreateur
@@ -169,7 +169,7 @@ class PaiementViewSet(viewsets.ReadOnlyModelViewSet):
 
 class PenaliteViewSet(BaseFinanceViewSet):
     """/api/penalites/ -> CRUD réservé au créateur de la tontine (filtre ?membre=)."""
-
+    queryset = Penalite.objects.all()
     serializer_class = PenaliteSerializer
 
     def get_queryset(self):

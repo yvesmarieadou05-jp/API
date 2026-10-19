@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -9,6 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from core.audit import journaliser
 from core.permissions import EstCompteActif
 from core.throttles import ThrottleInscription
+from securite.sessions import fermer_session
 
 from .models import Role
 from .serializers import (
@@ -57,6 +59,11 @@ class ChangementMotDePasseView(APIView):
 
     permission_classes = [permissions.IsAuthenticated, EstCompteActif]
 
+    @extend_schema(
+        request=ChangementMotDePasseSerializer,
+        responses={200: OpenApiResponse(description="Mot de passe modifié ; reconnexion requise."),
+                   400: OpenApiResponse(description="Mot de passe actuel erroné ou nouveau mot de passe refusé.")},
+    )
     @transaction.atomic
     def post(self, request):
         serializer = ChangementMotDePasseSerializer(
@@ -89,11 +96,17 @@ class DeconnexionView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        request=DeconnexionSerializer,
+        responses={205: OpenApiResponse(description="Session fermée, refresh token révoqué."),
+                   400: OpenApiResponse(description="Token invalide ou déjà révoqué.")},
+    )
     def post(self, request):
         serializer = DeconnexionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
             RefreshToken(serializer.validated_data['refresh']).blacklist()
+            fermer_session(serializer.validated_data['refresh'], request.user)
         except TokenError:
             return Response(
                 {"detail": "Token invalide ou déjà révoqué."},

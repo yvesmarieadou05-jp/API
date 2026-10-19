@@ -29,6 +29,13 @@ class Transaction(models.Model):
     statut = models.CharField(
         max_length=20, choices=STATUT_CHOICES, default='en_cours', db_index=True
     )
+    # Cotisation que cette transaction doit solder, et jeton de la facture chez
+    # l'agrégateur (clé de recherche du callback).
+    cotisation = models.ForeignKey(
+        "finance.Cotisation", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="transactions",
+    )
+    fournisseur_session_id = models.CharField(max_length=100, blank=True, db_index=True)
     date_transaction = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -43,3 +50,18 @@ class Transaction(models.Model):
 
     def __str__(self):
         return self.reference
+
+
+class EvenementWebhook(models.Model):
+    """Événements déjà reçus d'un fournisseur (idempotence des callbacks)."""
+
+    fournisseur = models.CharField(max_length=20)
+    event_id = models.CharField(max_length=100)
+    recu_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["fournisseur", "event_id"], name="uniq_evenement_webhook"
+            )
+        ]

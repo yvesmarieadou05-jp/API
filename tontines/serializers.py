@@ -1,5 +1,5 @@
 from rest_framework import serializers
-
+from drf_spectacular.utils import extend_schema_field
 from .models import MembreTontine, TourBeneficiaire, Tontine
 
 
@@ -18,7 +18,8 @@ class MembreTontineSerializer(serializers.ModelSerializer):
         model = MembreTontine
         fields = ['id', 'utilisateur', 'utilisateur_nom', 'tontine', 'statut']
 
-    def get_utilisateur_nom(self, obj):
+    @extend_schema_field(serializers.CharField())
+    def get_utilisateur_nom(self, obj) -> str:
         return f"{obj.utilisateur.prenom} {obj.utilisateur.nom}"
 
     def validate(self, attrs):
@@ -61,7 +62,8 @@ class TourBeneficiaireSerializer(serializers.ModelSerializer):
         # pouvoir déclarer un tour payé sans qu'aucun fonds n'ait circulé.
         read_only_fields = ['date_effective']
 
-    def get_membre_nom(self, obj):
+    @extend_schema_field(serializers.CharField())
+    def get_membre_nom(self, obj) -> str:
         u = obj.membre.utilisateur
         return f"{u.prenom} {u.nom}"
 

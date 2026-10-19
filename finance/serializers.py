@@ -1,7 +1,6 @@
 from decimal import Decimal
-
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-
 from .models import Cotisation, Paiement, Penalite
 
 MONTANT_MIN = Decimal('0.01')
@@ -55,17 +54,17 @@ class CotisationSerializer(serializers.ModelSerializer):
         # Le statut découle des paiements encaissés, il ne se déclare pas.
         read_only_fields = ['statut']
 
-    def get_membre_nom(self, obj):
+    @extend_schema_field(serializers.CharField())
+    def get_membre_nom(self, obj) -> str:
         u = obj.membre.utilisateur
         return f"{u.prenom} {u.nom}"
 
-    def get_montant_regle(self, obj):
-        # La vue annote `montant_regle_annote` en une seule requête agrégée ;
-        # `total_regle` n'est utilisé qu'en accès unitaire (hors liste), sans quoi
-        # chaque cotisation déclencherait son propre SUM.
+    @extend_schema_field(serializers.CharField())
+    def get_montant_regle(self, obj) -> str:
         annote = getattr(obj, 'montant_regle_annote', None)
         return str(annote if annote is not None else obj.total_regle)
 
+    @extend_schema_field(serializers.DecimalField(max_digits=15, decimal_places=2))
     def validate_montant(self, value):
         if value < MONTANT_MIN:
             raise serializers.ValidationError("Le montant doit être strictement positif.")
@@ -80,10 +79,12 @@ class PenaliteSerializer(serializers.ModelSerializer):
         fields = ['id', 'membre', 'membre_nom', 'montant', 'motif', 'date_penalite']
         read_only_fields = ['date_penalite']
 
-    def get_membre_nom(self, obj):
+    @extend_schema_field(serializers.CharField())
+    def get_membre_nom(self, obj) -> str:
         u = obj.membre.utilisateur
         return f"{u.prenom} {u.nom}"
 
+    @extend_schema_field(serializers.DecimalField(max_digits=15, decimal_places=2))
     def validate_montant(self, value):
         if value < MONTANT_MIN:
             raise serializers.ValidationError("Le montant doit être strictement positif.")

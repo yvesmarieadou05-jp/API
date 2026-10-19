@@ -315,3 +315,146 @@ LOGGING = {
         },
     },
 }
+
+# --- Documentation OpenAPI (drf-spectacular) --------------------------------
+# Active par défaut en DEBUG uniquement : le schéma décrit toute la surface de
+# l'API, utile aux développeurs mobiles mais bavard en production. Pour l'exposer
+# volontairement : DJANGO_EXPOSE_API_DOCS=True.
+API_DOCS_ACTIVEES = env_bool('DJANGO_EXPOSE_API_DOCS', DEBUG)
+if API_DOCS_ACTIVEES:
+    INSTALLED_APPS += ['drf_spectacular']
+    REST_FRAMEWORK['DEFAULT_SCHEMA_CLASS'] = 'drf_spectacular.openapi.AutoSchema'
+    SPECTACULAR_SETTINGS = {
+        'TITLE': 'FoloPay API',
+        'DESCRIPTION': (
+            "API de gestion de tontines et de paiements mobile money. "
+            "Authentification : en-tête « Authorization: Bearer <access> »."
+        ),
+        'VERSION': '1.0.0',
+        'SERVE_INCLUDE_SCHEMA': False,
+        'COMPONENT_SPLIT_REQUEST': True,
+        'ENUM_NAME_OVERRIDES': {
+           'StatutCotisationEnum': [
+              ('en_attente', 'En attente'),
+              ('payee', 'Payée'),
+              ('en_retard', 'En retard'),
+            ],
+           'StatutPaiementEnum': [
+              ('succes', 'Succès'),
+              ('echec', 'Échec'),
+              ('en_cours', 'En cours'),
+            ],
+            'StatutTransactionEnum': [
+               ('en_cours', 'En cours'),
+              ('succes', 'Succès'),
+              ('echec', 'Échec'),
+              ('rembourse', 'Remboursé'),
+            ],
+           'StatutTontineEnum': [
+             ('en_cours', 'En cours'),
+             ('terminee', 'Terminée'),
+             ('suspendue', 'Suspendue'),
+           ],
+            'StatutMembreTontineEnum': [
+               ('actif', 'Actif'),
+              ('inactif', 'Inactif'),
+              ('exclu', 'Exclu'),
+            ],
+            'StatutCompteEnum': [
+              ('actif', 'Actif'),
+             ('inactif', 'Inactif'),
+             ('suspendu', 'Suspendu'),
+            ],
+        },
+    }
+
+# --- Cache partagé (limitation de débit) ------------------------------------
+# Les compteurs de throttling DRF vivent dans le cache. Avec le cache mémoire par
+# défaut, chaque processus (worker) a ses propres compteurs : une limite de
+# 10 connexions/heure devient 10 x le nombre de workers. En production, définir
+# REDIS_URL (ex. redis://127.0.0.1:6379/1) pour partager les compteurs.
+REDIS_URL = env('REDIS_URL', '')
+if REDIS_URL:
+    try:
+        import redis  # noqa: F401  (pilote requis par django.core.cache.backends.redis)
+    except ImportError as exc:
+        raise RuntimeError(
+            "REDIS_URL est défini mais le paquet « redis » n'est pas installé : "
+            "python -m pip install redis"
+        ) from exc
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'folopay-local',
+        }
+    }
+
+# --- Paiements mobile money (agrégateur PayDunya) -------------------------
+PAIEMENT_FOURNISSEUR = env('PAIEMENT_FOURNISSEUR', 'paydunya')
+
+# Mode : « sandbox » par défaut en développement (DEBUG) seulement. Hors DEBUG il
+# doit être défini explicitement : une production qui retomberait silencieusement
+# en sandbox accepterait de faux paiements et solderait de vraies cotisations sans
+# argent réel.
+PAYDUNYA_MODE = env('PAYDUNYA_MODE', 'sandbox' if DEBUG else '')
+if PAYDUNYA_MODE not in ('', 'sandbox', 'live'):
+    raise RuntimeError(
+        f"PAYDUNYA_MODE={PAYDUNYA_MODE!r} invalide : valeurs acceptées « sandbox » ou « live »."
+    )
+
+# Une session de paiement plus récente que ce délai bloque une nouvelle demande pour
+# la même cotisation. Passé ce délai on n'empêche plus le membre de réessayer : une
+# facture abandonnée ne doit jamais verrouiller une cotisation définitivement.
+try:
+    PAIEMENT_DELAI_SESSION_MINUTES = int(env('PAIEMENT_DELAI_SESSION_MINUTES', '30'))
+except ValueError as exc:
+    raise RuntimeError("PAIEMENT_DELAI_SESSION_MINUTES doit être un nombre entier.") from exc
+if PAIEMENT_DELAI_SESSION_MINUTES < 1:
+    raise RuntimeError(
+        "PAIEMENT_DELAI_SESSION_MINUTES doit valoir au moins 1 : 0 désactiverait la "
+        "protection contre le double paiement."
+    )
+
+# Clés du compte PayDunya (rubrique « Intégrer API »). Jamais dans le code.
+PAYDUNYA_MASTER_KEY = env('PAYDUNYA_MASTER_KEY', '')
+PAYDUNYA_PUBLIC_KEY = env('PAYDUNYA_PUBLIC_KEY', '')
+PAYDUNYA_PRIVATE_KEY = env('PAYDUNYA_PRIVATE_KEY', '')
+PAYDUNYA_TOKEN = env('PAYDUNYA_TOKEN', '')
+PAYDUNYA_STORE_NAME = env('PAYDUNYA_STORE_NAME', 'FoloPay')
+
+# Les URL locales ne sont des valeurs par défaut qu'en DEBUG : en production elles
+# doivent être renseignées, sinon PayDunya ne pourrait jamais joindre le callback.
+_LOCAL = 'http://127.0.0.1:8000' if DEBUG else ''
+PAYDUNYA_RETURN_URL = env('PAYDUNYA_RETURN_URL', f'{_LOCAL}/api/paiement/succes/' if DEBUG else '')
+PAYDUNYA_CANCEL_URL = env('PAYDUNYA_CANCEL_URL', f'{_LOCAL}/api/paiement/annule/' if DEBUG else '')
+PAYDUNYA_CALLBACK_URL = env(
+    'PAYDUNYA_CALLBACK_URL', f'{_LOCAL}/api/callback/paydunya/' if DEBUG else ''
+)
+
+# Hors DEBUG, un paiement sans configuration complète n'a aucun sens : on refuse de
+# démarrer plutôt que d'échouer au premier paiement d'un utilisateur.
+if not DEBUG and PAIEMENT_FOURNISSEUR == 'paydunya':
+    _manquantes = [
+        nom for nom, valeur in (
+            ('PAYDUNYA_MODE', PAYDUNYA_MODE),
+            ('PAYDUNYA_MASTER_KEY', PAYDUNYA_MASTER_KEY),
+            ('PAYDUNYA_PRIVATE_KEY', PAYDUNYA_PRIVATE_KEY),
+            ('PAYDUNYA_TOKEN', PAYDUNYA_TOKEN),
+            ('PAYDUNYA_RETURN_URL', PAYDUNYA_RETURN_URL),
+            ('PAYDUNYA_CANCEL_URL', PAYDUNYA_CANCEL_URL),
+            ('PAYDUNYA_CALLBACK_URL', PAYDUNYA_CALLBACK_URL),
+        ) if not valeur
+    ]
+    if _manquantes:
+        raise RuntimeError(
+            "Variables PayDunya obligatoires hors mode DEBUG : " + ", ".join(_manquantes)
+        )
+    if not PAYDUNYA_CALLBACK_URL.startswith('https://'):
+        raise RuntimeError("PAYDUNYA_CALLBACK_URL doit commencer par https:// hors mode DEBUG.")

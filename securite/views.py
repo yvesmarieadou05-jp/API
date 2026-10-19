@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -52,6 +53,10 @@ class DemandeResetMotDePasseView(APIView):
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ThrottleResetMotDePasse, ThrottleTelephone]
 
+    @extend_schema(
+        request=DemandeResetSerializer,
+        responses={200: OpenApiResponse(description="Réponse identique que le numéro existe ou non.")},
+    )
     def post(self, request):
         serializer = DemandeResetSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -97,6 +102,11 @@ class ConfirmationResetMotDePasseView(APIView):
 
     ERREUR_GENERIQUE = {"detail": "Code invalide ou expiré."}
 
+    @extend_schema(
+        request=ConfirmationResetSerializer,
+        responses={200: OpenApiResponse(description="Mot de passe réinitialisé, sessions fermées."),
+                   400: OpenApiResponse(description="Code invalide ou expiré.")},
+    )
     def post(self, request):
         serializer = ConfirmationResetSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -153,7 +163,7 @@ class ConfirmationResetMotDePasseView(APIView):
 
 class SessionViewSet(viewsets.ReadOnlyModelViewSet):
     """/api/securite/sessions/ -> sessions actives DE L'UTILISATEUR CONNECTÉ."""
-
+    queryset = Session.objects.all()
     serializer_class = SessionSerializer
     permission_classes = [permissions.IsAuthenticated, EstCompteActif]
 

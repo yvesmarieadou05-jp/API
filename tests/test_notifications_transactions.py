@@ -1,9 +1,13 @@
 """Tests des notifications, des transactions mobile money et du référentiel pays."""
+from datetime import date
 from decimal import Decimal
+from unittest import mock
 
+from finance.models import Cotisation
 from notifications.models import Notification
 from paiements.models import Transaction
 from pays.models import Pays
+from tontines.models import MembreTontine, Tontine
 
 from .base import BaseAPITestCase
 
@@ -53,40 +57,61 @@ class NotificationTests(BaseAPITestCase):
 
 
 class TransactionTests(BaseAPITestCase):
+    """Initiation de paiement. Le fournisseur est simulé : aucun appel réseau."""
+
     def setUp(self):
         super().setUp()
         self.alice = self.creer_utilisateur('0700000001', prenom='Alice')
         self.client_alice = self.authentifier(self.alice)
+        tontine = Tontine.objects.create(
+            nom='T', frequence='mensuel', date_debut=date(2026, 1, 1), createur=self.alice
+        )
+        membre = MembreTontine.objects.create(utilisateur=self.alice, tontine=tontine)
+        self.cotisation = Cotisation.objects.create(
+            membre=membre, montant=Decimal('10000.00'), date_echeance=date(2026, 2, 1)
+        )
+        patch = mock.patch(
+            'paiements.providers.paydunya.creer_session',
+            return_value={'id': 'tok-1', 'url': 'https://pay.example/tok-1'},
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def payer(self, **extra):
+        donnees = {'cotisation': self.cotisation.id, 'operateur': 'wave'}
+        donnees.update(extra)
+        return self.client_alice.post('/api/transactions/', donnees, format='json')
 
     def test_statut_succes_non_imposable(self):
         """Régression : le client déclarait `statut: succes` sans encaissement réel."""
-        reponse = self.client_alice.post('/api/transactions/', {
-            'montant': '1000000.00', 'operateur': 'wave', 'statut': 'succes',
-        }, format='json')
+        reponse = self.payer(statut='succes')
         self.assertEqual(reponse.status_code, 201)
-        self.assertEqual(reponse.json()['statut'], 'en_cours')
+        self.assertEqual(reponse.json()['transaction']['statut'], 'en_cours')
+        self.assertEqual(reponse.json()['url_paiement'], 'https://pay.example/tok-1')
 
-    def test_montant_negatif_refuse(self):
-        """Régression : une transaction de -5 000 F était enregistrée."""
-        reponse = self.client_alice.post('/api/transactions/', {
-            'montant': '-5000.00', 'operateur': 'wave',
-        }, format='json')
+    def test_montant_impose_par_le_serveur(self):
+        """Le client ne choisit pas ce qu'il paie : c'est le reste dû de la cotisation."""
+        reponse = self.payer(montant='1.00')
+        self.assertEqual(reponse.status_code, 201)
+        self.assertEqual(Decimal(reponse.json()['transaction']['montant']), Decimal('10000.00'))
+
+    def test_cotisation_obligatoire(self):
+        reponse = self.client_alice.post(
+            '/api/transactions/', {'operateur': 'wave', 'montant': '1000.00'}, format='json'
+        )
         self.assertEqual(reponse.status_code, 400)
         self.assertFalse(Transaction.objects.exists())
 
     def test_operateur_inconnu_refuse(self):
-        reponse = self.client_alice.post('/api/transactions/', {
-            'montant': '1000.00', 'operateur': 'banque_fictive',
-        }, format='json')
+        reponse = self.payer(operateur='banque_fictive')
         self.assertEqual(reponse.status_code, 400)
 
     def test_reference_generee_par_le_serveur(self):
-        reponse = self.client_alice.post('/api/transactions/', {
-            'montant': '1000.00', 'operateur': 'orange_money', 'reference': 'TXN-FRAUDE',
-        }, format='json')
+        reponse = self.payer(reference='TXN-FRAUDE')
         self.assertEqual(reponse.status_code, 201)
-        self.assertNotEqual(reponse.json()['reference'], 'TXN-FRAUDE')
-        self.assertTrue(reponse.json()['reference'].startswith('TXN-'))
+        reference = reponse.json()['transaction']['reference']
+        self.assertNotEqual(reference, 'TXN-FRAUDE')
+        self.assertTrue(reference.startswith('TXN-'))
 
     def test_historique_immuable(self):
         """Une écriture comptable ne se modifie ni ne s'efface."""
