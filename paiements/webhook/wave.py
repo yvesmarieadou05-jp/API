@@ -65,10 +65,14 @@ class WaveCallbackView(APIView):
             evenement = json.loads(corps)
         except ValueError:
             return Response(status=400)
+        if not isinstance(evenement, dict):
+            return Response(status=400)
 
         event_id = evenement.get("id")
         type_evt = evenement.get("type")
-        data = evenement.get("data") or {}
+        data = evenement.get("data")
+        if not isinstance(data, dict):
+            data = {}
 
         with transaction.atomic():
             if event_id:

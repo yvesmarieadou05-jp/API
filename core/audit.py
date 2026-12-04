@@ -11,12 +11,20 @@ logger = logging.getLogger('folopay.audit')
 
 
 def adresse_ip_client(request):
-    """Extrait l'IP réelle derrière un éventuel proxy de confiance."""
+    """IP du client, selon la même règle de confiance que le throttling DRF.
+
+    Le premier élément de X-Forwarded-For est écrit par le client lui-même : seule
+    l'entrée ajoutée par le N-ième proxy de confiance (NUM_PROXIES) est fiable.
+    """
+    from rest_framework.settings import api_settings
+
     if request is None:
         return None
     transmis = request.META.get('HTTP_X_FORWARDED_FOR')
-    if transmis:
-        return transmis.split(',')[0].strip()
+    nb_proxies = api_settings.NUM_PROXIES
+    if nb_proxies and transmis:
+        adresses = [a.strip() for a in transmis.split(',')]
+        return adresses[-min(nb_proxies, len(adresses))]
     return request.META.get('REMOTE_ADDR')
 
 

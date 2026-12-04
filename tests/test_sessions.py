@@ -54,8 +54,17 @@ class SessionTests(BaseAPITestCase):
         self.assertFalse(Session.objects.exists())
 
     def test_ip_falsifiee_n_est_pas_enregistree(self):
-        """X-Forwarded-For vient du client : une valeur absurde ne doit pas être stockée."""
+        """Sans proxy de confiance, X-Forwarded-For (écrit par le client) est ignoré."""
         self.se_connecter(HTTP_X_FORWARDED_FOR='pas-une-ip, 1.2.3.4')
+        self.assertEqual(Session.objects.get().adresse_ip, '127.0.0.1')
+
+    def test_ip_invalide_transmise_par_le_proxy_n_est_pas_enregistree(self):
+        from unittest import mock
+
+        from rest_framework.settings import api_settings
+
+        with mock.patch.object(api_settings, 'NUM_PROXIES', 1):
+            self.se_connecter(HTTP_X_FORWARDED_FOR='1.2.3.4, pas-une-ip')
         self.assertIsNone(Session.objects.get().adresse_ip)
 
     def test_agent_utilisateur_tronque(self):

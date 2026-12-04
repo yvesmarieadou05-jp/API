@@ -37,3 +37,18 @@ def verifier_mode_paiement(app_configs, **kwargs):
             )
         ]
     return []
+
+
+@register(Tags.security, deploy=True)
+def verifier_backend_sms(app_configs, **kwargs):
+    """Hors DEBUG, le backend « console » refuse d'envoyer : aucun code ne partirait."""
+    if getattr(settings, 'SMS_BACKEND', 'console') == 'console' and not settings.DEBUG:
+        return [
+            Warning(
+                "SMS_BACKEND=console hors DEBUG : aucun code de réinitialisation "
+                "de mot de passe ne sera envoyé.",
+                hint="SMS_BACKEND=twilio avec TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM.",
+                id='folopay.W003',
+            )
+        ]
+    return []

@@ -1,8 +1,11 @@
 # Versions bornées : une montée de version majeure non maîtrisée est une source
 # classique de régression et de faille (dépendance non auditée en production).
 Django>=5.2,<5.3
-djangorestframework>=3.15,<4.0
+djangorestframework>=3.18.2,<4.0
 djangorestframework-simplejwt>=5.3,<6.0
+# Dépendances transitives épinglées au-dessus des versions vulnérables (pip-audit).
+PyJWT>=2.15.0
+sqlparse>=0.6.0
 django-cors-headers>=4.3,<5.0
 
 # Hachage des mots de passe résistant aux attaques GPU (PASSWORD_HASHERS).

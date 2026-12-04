@@ -65,3 +65,6 @@ class EvenementWebhook(models.Model):
                 fields=["fournisseur", "event_id"], name="uniq_evenement_webhook"
             )
         ]
+
+    def __str__(self):
+        return f"{self.fournisseur}:{self.event_id}"

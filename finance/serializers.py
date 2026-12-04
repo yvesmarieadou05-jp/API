@@ -64,10 +64,15 @@ class CotisationSerializer(serializers.ModelSerializer):
         annote = getattr(obj, 'montant_regle_annote', None)
         return str(annote if annote is not None else obj.total_regle)
 
-    @extend_schema_field(serializers.DecimalField(max_digits=15, decimal_places=2))
     def validate_montant(self, value):
         if value < MONTANT_MIN:
             raise serializers.ValidationError("Le montant doit être strictement positif.")
+        # Baisser le montant sous l'encaissé fabriquait un trop-perçu invisible et
+        # une cotisation « en attente » pourtant intégralement réglée.
+        if self.instance is not None and value < self.instance.total_regle:
+            raise serializers.ValidationError(
+                "Le montant ne peut pas être inférieur au total déjà encaissé."
+            )
         return value
 
 
@@ -84,7 +89,6 @@ class PenaliteSerializer(serializers.ModelSerializer):
         u = obj.membre.utilisateur
         return f"{u.prenom} {u.nom}"
 
-    @extend_schema_field(serializers.DecimalField(max_digits=15, decimal_places=2))
     def validate_montant(self, value):
         if value < MONTANT_MIN:
             raise serializers.ValidationError("Le montant doit être strictement positif.")

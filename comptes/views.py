@@ -10,7 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from core.audit import journaliser
 from core.permissions import EstCompteActif
 from core.throttles import ThrottleInscription
-from securite.sessions import fermer_session
+from securite.sessions import fermer_session, revoquer_toutes_les_sessions
 
 from .models import Role
 from .serializers import (
@@ -74,6 +74,9 @@ class ChangementMotDePasseView(APIView):
         utilisateur = request.user
         utilisateur.set_password(serializer.validated_data['nouveau_mot_de_passe'])
         utilisateur.save(update_fields=['password'])
+        # « Reconnectez-vous » doit être vrai : les jetons déjà émis (peut-être
+        # volés, motif fréquent du changement) sont révoqués.
+        revoquer_toutes_les_sessions(utilisateur)
 
         journaliser(
             action='changement_mot_de_passe',

@@ -42,3 +42,19 @@ def normaliser_telephone(valeur):
             _("Numéro invalide : 8 à 15 chiffres, préfixe international facultatif.")
         )
     return nettoye
+
+
+def parametre_entier(request, nom):
+    """Lit un filtre d'identifiant (?membre=12) ; None s'il est absent.
+
+    Passée telle quelle à l'ORM, une valeur non numérique (« ?membre=abc »)
+    levait ValueError, donc une erreur HTTP 500.
+    """
+    from rest_framework.exceptions import ValidationError
+
+    valeur = request.query_params.get(nom)
+    if not valeur:
+        return None
+    if not (valeur.isascii() and valeur.isdigit()):
+        raise ValidationError({nom: "Identifiant entier attendu."})
+    return int(valeur)

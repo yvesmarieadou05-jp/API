@@ -1,0 +1,13 @@
+extend-exclude = ["venv", "*/migrations/*"]
+
+[lint]
+# Erreurs, avertissements, pyflakes, bugbear, sécurité (bandit), modernisation, Django.
+select = ["E", "F", "W", "B", "S", "UP", "DJ"]
+ignore = [
+    "E501",   # longueur de ligne : non imposée dans ce projet
+    "DJ001",  # null=True sur des CharField existants : changement de schéma à part
+]
+
+[lint.per-file-ignores]
+# Les tests contiennent volontairement des mots de passe et clés factices.
+"tests/*" = ["S101", "S105", "S106", "S107", "S603"]

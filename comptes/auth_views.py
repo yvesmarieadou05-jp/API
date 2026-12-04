@@ -1,6 +1,8 @@
+import contextlib
 import logging
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
@@ -25,10 +27,9 @@ class ConnexionSerializer(TokenObtainPairSerializer):
         # résolvent vers le même compte, comme à l'inscription.
         champ = self.username_field
         if attrs.get(champ):
-            try:
+            # Numéro mal formé : on le laisse tel quel, l'authentification échouera.
+            with contextlib.suppress(DjangoValidationError):
                 attrs[champ] = normaliser_telephone(attrs[champ])
-            except Exception:
-                pass
 
         data = super().validate(attrs)
 

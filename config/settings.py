@@ -188,7 +188,13 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    # Nombre de reverse proxies de confiance devant l'API. Sans cette valeur, DRF
+    # identifie le client par l'en-tête X-Forwarded-For brut, que l'attaquant
+    # choisit librement : il changeait d'« IP » à chaque essai et contournait toute
+    # la limitation de débit (connexion, réinitialisation). 0 = REMOTE_ADDR seul.
+    'NUM_PROXIES': int(env('DJANGO_NUM_PROXIES', '0')),
     'DEFAULT_PAGINATION_CLASS': 'core.pagination.PaginationStandard',
+    'EXCEPTION_HANDLER': 'core.exceptions.gestionnaire_exceptions',
     'PAGE_SIZE': 25,
     'DEFAULT_THROTTLE_CLASSES': (
         'rest_framework.throttling.AnonRateThrottle',
@@ -395,6 +401,13 @@ else:
             'LOCATION': 'folopay-local',
         }
     }
+
+# --- SMS (codes de réinitialisation, core/sms.py) ---------------------------
+# « console » écrit le SMS dans les logs, en DEBUG uniquement (refusé sinon).
+SMS_BACKEND = env('SMS_BACKEND', 'console')
+TWILIO_ACCOUNT_SID = env('TWILIO_ACCOUNT_SID', '')
+TWILIO_AUTH_TOKEN = env('TWILIO_AUTH_TOKEN', '')
+TWILIO_FROM = env('TWILIO_FROM', '')
 
 # --- Paiements mobile money (agrégateur PayDunya) -------------------------
 PAIEMENT_FOURNISSEUR = env('PAIEMENT_FOURNISSEUR', 'paydunya')
