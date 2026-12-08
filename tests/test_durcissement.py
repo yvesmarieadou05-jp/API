@@ -155,7 +155,8 @@ class ReconciliationDurcieTests(SocleCotisation):
         confirmer.side_effect = reponse
 
         sortie, erreur = self.lancer()
-        saine.refresh_from_db(); ancienne.refresh_from_db()
+        saine.refresh_from_db()
+        ancienne.refresh_from_db()
         self.assertEqual(saine.statut, 'succes')      # traitée malgré l'erreur précédente
         self.assertEqual(ancienne.statut, 'en_cours')
         self.assertIn('erreur : 1', sortie)
@@ -237,9 +238,9 @@ class DemarrageProductionTests(SimpleTestCase):
         env.pop('DJANGO_SETTINGS_MODULE', None)
         return subprocess.run(
             [sys.executable, '-I', '-c',
-             "import sys; sys.path.insert(0, %r); import os; "
+             f"import sys; sys.path.insert(0, {str(RACINE)!r}); import os; "
              "os.environ['DJANGO_SETTINGS_MODULE']='config.settings'; "
-             "import django; django.setup(); print('DEMARRE')" % str(RACINE)],
+             "import django; django.setup(); print('DEMARRE')"],
             env=env, capture_output=True, text=True, timeout=60,
         )
 

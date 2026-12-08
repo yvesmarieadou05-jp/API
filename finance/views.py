@@ -11,6 +11,7 @@ from rest_framework.response import Response
 
 from core.audit import journaliser
 from core.permissions import EstCompteActif, LectureMembreEcritureCreateur
+from core.validators import parametre_entier
 from tontines.views import tontines_visibles
 
 from .models import Cotisation, Paiement, Penalite
@@ -65,9 +66,9 @@ class CotisationViewSet(BaseFinanceViewSet):
             ))
             .order_by('-id')
         )
-        membre_id = self.request.query_params.get('membre')
+        membre_id = parametre_entier(self.request, 'membre')
         statut = self.request.query_params.get('statut')
-        if membre_id:
+        if membre_id is not None:
             queryset = queryset.filter(membre_id=membre_id)
         if statut:
             queryset = queryset.filter(statut=statut)
@@ -179,8 +180,8 @@ class PenaliteViewSet(BaseFinanceViewSet):
             .select_related('membre__utilisateur', 'membre__tontine')
             .order_by('-id')
         )
-        membre_id = self.request.query_params.get('membre')
-        if membre_id:
+        membre_id = parametre_entier(self.request, 'membre')
+        if membre_id is not None:
             queryset = queryset.filter(membre_id=membre_id)
         return queryset
 

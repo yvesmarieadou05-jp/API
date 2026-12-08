@@ -8,4 +8,3 @@ et lève ProviderErreur en cas d'échec.
 
 class ProviderErreur(Exception):
     """Échec d'appel à un opérateur de paiement."""
-__all__ = ["PROVIDERS", "ProviderErreur"]

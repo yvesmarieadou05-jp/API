@@ -1,5 +1,6 @@
-from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
 from core.serializers import MotDePasseField, TelephoneField
 
 from .models import LogAudit, ParametreSysteme, Session
@@ -36,7 +37,8 @@ class SessionSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_empreinte(self, obj) -> str | None:
-      return f"…{obj.token_hash[-8:]}" if obj.token_hash else None
+        return f"…{obj.token_hash[-8:]}" if obj.token_hash else None
+
 
 class DemandeResetSerializer(serializers.Serializer):
     """Étape 1 : l'utilisateur demande un code via son téléphone."""

@@ -1,7 +1,6 @@
 import logging
 from datetime import timedelta
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import F
@@ -10,10 +9,10 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
 
 from core.audit import journaliser
 from core.permissions import EstCompteActif
+from core.sms import envoyer_sms
 from core.throttles import ThrottleResetMotDePasse, ThrottleTelephone
 
 from .models import LogAudit, ParametreSysteme, ReinitialisationMotdepasse, Session
@@ -21,6 +20,7 @@ from .serializers import (
     ConfirmationResetSerializer, DemandeResetSerializer, LogAuditSerializer,
     ParametreSystemeSerializer, SessionSerializer,
 )
+from .sessions import revoquer_toutes_les_sessions
 
 logger = logging.getLogger('folopay.securite')
 Utilisateur = get_user_model()
@@ -30,17 +30,6 @@ DUREE_VALIDITE_CODE = timedelta(minutes=15)
 # Réponse strictement identique que le numéro existe ou non : sans cela, l'API
 # se transforme en oracle permettant d'énumérer les comptes de la plateforme.
 REPONSE_NEUTRE = {"detail": "Si ce numéro existe, un code a été envoyé."}
-
-
-def _revoquer_tous_les_jetons(utilisateur):
-    """Invalide tous les refresh tokens de l'utilisateur.
-
-    Après un changement de mot de passe consécutif à une compromission, les
-    jetons déjà émis restaient valides jusqu'à 7 jours : l'attaquant conservait
-    son accès malgré la réinitialisation.
-    """
-    for jeton in OutstandingToken.objects.filter(user=utilisateur):
-        BlacklistedToken.objects.get_or_create(token=jeton)
 
 
 class DemandeResetMotDePasseView(APIView):
@@ -85,11 +74,13 @@ class DemandeResetMotDePasseView(APIView):
             action='demande_reset_mot_de_passe', table_concernee='reinitialisation_motdepasse',
             utilisateur=utilisateur, request=request,
         )
-        # TODO: brancher l'envoi SMS réel. Le code n'est journalisé qu'en
-        # développement — jamais en production, où les logs sont souvent
-        # centralisés et lus par des tiers.
-        if settings.DEBUG:
-            logger.info("[DEV] Code de réinitialisation pour %s : %s", telephone, code)
+        # Le backend « console » (défaut) n'écrit le code dans les logs qu'en DEBUG
+        # et refuse d'envoyer hors DEBUG. La réponse reste neutre dans tous les cas.
+        envoyer_sms(
+            telephone,
+            f"FoloPay : votre code est {code}. Valable "
+            f"{int(DUREE_VALIDITE_CODE.total_seconds() // 60)} minutes.",
+        )
 
         return Response(REPONSE_NEUTRE, status=status.HTTP_200_OK)
 
@@ -148,8 +139,7 @@ class ConfirmationResetMotDePasseView(APIView):
             reset.utilise = True
             reset.save(update_fields=['utilise'])
 
-            _revoquer_tous_les_jetons(utilisateur)
-            Session.objects.filter(utilisateur=utilisateur).delete()
+            revoquer_toutes_les_sessions(utilisateur)
 
         journaliser(
             action='reset_mot_de_passe_reussi', table_concernee='utilisateurs',

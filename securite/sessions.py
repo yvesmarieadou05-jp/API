@@ -78,6 +78,21 @@ def renouveler_session(ancien_refresh, nouveau_refresh, request):
         logger.exception("Échec du suivi de la rotation de session")
 
 
+def revoquer_toutes_les_sessions(utilisateur):
+    """Blackliste tous les refresh tokens de l'utilisateur et efface ses sessions.
+
+    À appeler après tout changement de mot de passe : sinon un attaquant déjà en
+    possession d'un refresh token gardait l'accès jusqu'à 7 jours.
+    """
+    from rest_framework_simplejwt.token_blacklist.models import (
+        BlacklistedToken, OutstandingToken,
+    )
+
+    for jeton in OutstandingToken.objects.filter(user=utilisateur):
+        BlacklistedToken.objects.get_or_create(token=jeton)
+    Session.objects.filter(utilisateur=utilisateur).delete()
+
+
 def fermer_session(refresh, utilisateur):
     """Supprime la session liée à ce refresh token (déconnexion)."""
     try:

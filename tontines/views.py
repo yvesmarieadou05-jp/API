@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from core.audit import journaliser
 from core.permissions import EstCompteActif, LectureMembreEcritureCreateur
+from core.validators import parametre_entier
 
 from .models import MembreTontine, TourBeneficiaire, Tontine
 from .serializers import (
@@ -183,11 +184,11 @@ class MembreTontineViewSet(viewsets.ModelViewSet):
             .select_related('utilisateur', 'tontine')
             .order_by('id')
         )
-        tontine_id = self.request.query_params.get('tontine')
-        utilisateur_id = self.request.query_params.get('utilisateur')
-        if tontine_id:
+        tontine_id = parametre_entier(self.request, 'tontine')
+        utilisateur_id = parametre_entier(self.request, 'utilisateur')
+        if tontine_id is not None:
             queryset = queryset.filter(tontine_id=tontine_id)
-        if utilisateur_id:
+        if utilisateur_id is not None:
             queryset = queryset.filter(utilisateur_id=utilisateur_id)
         return queryset
 
@@ -230,8 +231,8 @@ class TourBeneficiaireViewSet(viewsets.ModelViewSet):
             .select_related('membre__utilisateur', 'tontine')
             .order_by('tontine_id', 'ordre')
         )
-        tontine_id = self.request.query_params.get('tontine')
-        if tontine_id:
+        tontine_id = parametre_entier(self.request, 'tontine')
+        if tontine_id is not None:
             queryset = queryset.filter(tontine_id=tontine_id)
         return queryset
 
