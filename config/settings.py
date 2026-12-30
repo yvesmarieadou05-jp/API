@@ -471,3 +471,18 @@ if not DEBUG and PAIEMENT_FOURNISSEUR == 'paydunya':
         )
     if not PAYDUNYA_CALLBACK_URL.startswith('https://'):
         raise RuntimeError("PAYDUNYA_CALLBACK_URL doit commencer par https:// hors mode DEBUG.")
+
+# --- Prise en charge de PostgreSQL ---
+import os
+
+if os.environ.get("DB_ENGINE") == "postgresql":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ["DB_NAME"],
+            "USER": os.environ["DB_USER"],
+            "PASSWORD": os.environ["DB_PASSWORD"],
+            "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+            "PORT": os.environ.get("DB_PORT", "5432"),
+        }
+    }
